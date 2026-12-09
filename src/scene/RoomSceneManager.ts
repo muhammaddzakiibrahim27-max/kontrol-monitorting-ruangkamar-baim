@@ -69,6 +69,7 @@ export class RoomSceneManager {
   private rig: RoomSceneRig;
   private hemiLight: THREE.HemisphereLight;
   private windowDirLight: THREE.DirectionalLight;
+  private windowBounceLight: THREE.PointLight;
   private rimLight: THREE.DirectionalLight;
   private envTexture: THREE.Texture;
 
@@ -108,8 +109,8 @@ export class RoomSceneManager {
   private lastHeight = 0;
   private lastDpr = 0;
 
-  private bgNightColor = new THREE.Color(0x232832);
-  private bgDayColor = new THREE.Color(0x364458);
+  private bgNightColor = new THREE.Color(0x070b12);
+  private bgDayColor = new THREE.Color(0x6f97c4);
   private lamp1Color = new THREE.Color(0xffdfb0);
 
   constructor(
@@ -179,11 +180,11 @@ export class RoomSceneManager {
 
     this.controls.addEventListener('start', this.handleOrbitStart);
 
-    // Pencahayaan dasar: Hemisphere (langit/lantai) + Cahaya Jendela + Rim Light
-    this.hemiLight = new THREE.HemisphereLight(0x8fa8c8, 0x4b3f35, 0.55);
+    // Pencahayaan dasar: Hemisphere (langit/lantai) + Cahaya Jendela + Bounce Siang + Rim Light
+    this.hemiLight = new THREE.HemisphereLight(0x223254, 0x0d111a, 0.06);
     this.scene.add(this.hemiLight);
 
-    this.windowDirLight = new THREE.DirectionalLight(0x9fb8e8, 0.85);
+    this.windowDirLight = new THREE.DirectionalLight(0x5373b8, 0.11);
     this.windowDirLight.position.set(-7.5, 4.8, 1.4);
     this.windowDirLight.target.position.set(0.4, 0.4, 0.2);
     if (!this.isSoftwareGl) {
@@ -202,7 +203,11 @@ export class RoomSceneManager {
     this.scene.add(this.windowDirLight);
     this.scene.add(this.windowDirLight.target);
 
-    this.rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.28);
+    this.windowBounceLight = new THREE.PointLight(0xfff3d6, 0, 10, 1.4);
+    this.windowBounceLight.position.set(-2.3, 1.85, 0.6);
+    this.scene.add(this.windowBounceLight);
+
+    this.rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.03);
     this.rimLight.position.set(6, 7, 6);
     this.scene.add(this.rimLight);
 
@@ -223,7 +228,7 @@ export class RoomSceneManager {
   }
 
   private syncInitialVisuals(s: RoomState): void {
-    this.animValues.lamp1Intensity = s.lamp1.on ? (s.lamp1.brightness / 100) * 10.5 : 0;
+    this.animValues.lamp1Intensity = s.lamp1.on ? (s.lamp1.brightness / 100) * 12.0 : 0;
     this.animValues.lamp2Intensity = s.lamp2.on ? (s.lamp2.brightness / 100) * 18.0 : 0;
     this.animValues.acLouverAngle = s.ac.on ? 0.58 : 0.0;
     this.animValues.acLedIntensity = s.ac.on ? 1.8 : 0.0;
@@ -449,7 +454,7 @@ export class RoomSceneManager {
     const s = this.targetState;
 
     // 1. Transisi Lampu 1 (lampu utama plafon)
-    const targetL1 = s.lamp1.on ? (s.lamp1.brightness / 100) * 10.5 : 0;
+    const targetL1 = s.lamp1.on ? (s.lamp1.brightness / 100) * 12.0 : 0;
     this.animValues.lamp1Intensity = THREE.MathUtils.damp(
       this.animValues.lamp1Intensity,
       targetL1,
@@ -460,11 +465,11 @@ export class RoomSceneManager {
     this.rig.lamp1.light.color.copy(this.lamp1Color);
     this.rig.lamp1.light.intensity = this.animValues.lamp1Intensity;
 
-    const l1GlowRatio = this.animValues.lamp1Intensity / 10.5;
+    const l1GlowRatio = this.animValues.lamp1Intensity / 12.0;
     this.rig.lamp1.bulbMat.emissive.copy(this.lamp1Color);
-    this.rig.lamp1.bulbMat.emissiveIntensity = l1GlowRatio * 2.8;
+    this.rig.lamp1.bulbMat.emissiveIntensity = l1GlowRatio * 3.0;
     this.rig.lamp1.shadeMat.emissive.copy(this.lamp1Color);
-    this.rig.lamp1.shadeMat.emissiveIntensity = l1GlowRatio * 0.42;
+    this.rig.lamp1.shadeMat.emissiveIntensity = l1GlowRatio * 0.48;
 
     // 2. Transisi Lampu 2 (lampu belajar) - diperkuat agar tetap terang jelas saat lampu utama mati
     const targetL2 = s.lamp2.on ? (s.lamp2.brightness / 100) * 18.0 : 0;
@@ -477,13 +482,13 @@ export class RoomSceneManager {
     this.rig.lamp2.light.intensity = this.animValues.lamp2Intensity;
 
     const l2GlowRatio = this.animValues.lamp2Intensity / 18.0;
-    this.rig.lamp2.bounceLight.intensity = l2GlowRatio * 3.4;
-    this.rig.lamp2.bulbMat.emissiveIntensity = l2GlowRatio * 4.4;
-    this.rig.lamp2.shadeMat.emissiveIntensity = l2GlowRatio * 0.95;
+    this.rig.lamp2.bounceLight.intensity = l2GlowRatio * 3.6;
+    this.rig.lamp2.bulbMat.emissiveIntensity = l2GlowRatio * 4.6;
+    this.rig.lamp2.shadeMat.emissiveIntensity = l2GlowRatio * 0.98;
     this.rig.lamp2.beamMat.opacity =
-      l2GlowRatio * (s.lamp1.on ? 0.045 : 0.13);
+      l2GlowRatio * (s.lamp1.on ? 0.045 : 0.14);
 
-    // 3. Transisi Siang / Malam & Suhu Ruangan
+    // 3. Transisi Siang / Malam & Suhu Ruangan (Malam benar-benar gelap, Pagi cerah alami)
     const targetDay = s.room.timeOfDay === 'day' ? 1 : 0;
     this.animValues.dayFactor = THREE.MathUtils.damp(
       this.animValues.dayFactor,
@@ -503,16 +508,27 @@ export class RoomSceneManager {
     );
 
     const skyColor = _tmpColorA
-      .setHex(0x88a4d4)
-      .lerp(_tmpColorB.setHex(0xdbeafe), df);
+      .setHex(0x223254)
+      .lerp(_tmpColorB.setHex(0xe0f0ff), df);
     this.hemiLight.color.copy(skyColor);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(0.32, 0.95, df);
+    const groundColor = _tmpColorA
+      .setHex(0x0d111a)
+      .lerp(_tmpColorB.setHex(0x9c8265), df);
+    this.hemiLight.groundColor.copy(groundColor);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.06, 1.25, df);
 
     const dirColor = _tmpColorA
-      .setHex(0x9fb8e8)
-      .lerp(_tmpColorB.setHex(0xfff1d0), df);
+      .setHex(0x5373b8)
+      .lerp(_tmpColorB.setHex(0xfff3d6), df);
     this.windowDirLight.color.copy(dirColor);
-    this.windowDirLight.intensity = THREE.MathUtils.lerp(0.42, 2.15, df);
+    this.windowDirLight.intensity = THREE.MathUtils.lerp(0.11, 2.95, df);
+
+    this.windowBounceLight.intensity = THREE.MathUtils.lerp(0.0, 3.2, df);
+    this.rimLight.intensity = THREE.MathUtils.lerp(0.03, 0.36, df);
+
+    this.rig.windowEnv.glassMat.emissive.setHex(0xfff5d6);
+    this.rig.windowEnv.glassMat.emissiveIntensity = THREE.MathUtils.lerp(0.0, 0.24, df);
+    this.rig.windowEnv.glassMat.opacity = THREE.MathUtils.lerp(0.16, 0.24, df);
 
     const bgColor = (this.scene.background as THREE.Color).copy(this.bgNightColor).lerp(
       this.bgDayColor,
@@ -522,8 +538,11 @@ export class RoomSceneManager {
       this.scene.fog.color.copy(bgColor);
     }
 
-    // Sentuhan ambient sangat halus berdasarkan suhu simulasi ruangan
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.5, df) + this.animValues.coolTint * 0.06;
+    // IBL lingkungan rendah sekali di malam hari agar gelap realistis, cerah di pagi hari
+    this.scene.environmentIntensity =
+      THREE.MathUtils.lerp(0.035, 0.72, df) +
+      this.animValues.coolTint * THREE.MathUtils.lerp(0.01, 0.04, df);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(0.95, 1.22, df);
 
     // 4. Transisi AC (LED, Louver, Partikel Hembusan Udara)
     const targetLouver = s.ac.on ? 0.58 : 0.0;
