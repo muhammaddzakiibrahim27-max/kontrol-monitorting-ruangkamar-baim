@@ -33,8 +33,10 @@ export interface RoomSceneRig {
   };
   lamp2: {
     light: THREE.SpotLight;
+    bounceLight: THREE.PointLight;
     bulbMat: THREE.MeshStandardMaterial;
     shadeMat: THREE.MeshStandardMaterial;
+    beamMat: THREE.MeshBasicMaterial;
     hoverRing: THREE.Mesh;
   };
   ac: {
@@ -892,14 +894,31 @@ export function buildBedroomScene(
   const lamp2BulbMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xfffbeb,
-      emissive: new THREE.Color(0xffd78c),
-      emissiveIntensity: 2.5,
-      roughness: 0.15,
+      emissive: new THREE.Color(0xffe094),
+      emissiveIntensity: 3.8,
+      roughness: 0.12,
     }),
   );
-  const l2Bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.036, 14, 12)), lamp2BulbMat);
+  const l2Bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.038, 14, 12)), lamp2BulbMat);
   l2Bulb.position.y = -0.035;
   l2HeadGroup.add(l2Bulb);
+
+  const lamp2BeamMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xffe49e,
+      transparent: true,
+      opacity: 0.09,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  const l2Beam = new THREE.Mesh(
+    track(new THREE.ConeGeometry(0.36, 0.56, 24, 1, true)),
+    lamp2BeamMat,
+  );
+  l2Beam.position.y = -0.32;
+  l2HeadGroup.add(l2Beam);
   lamp2Group.add(l2HeadGroup);
 
   const lamp2HoverRing = new THREE.Mesh(
@@ -917,20 +936,25 @@ export function buildBedroomScene(
   lamp2HitProxy.position.set(0.03, 0.24, 0.02);
   lamp2Group.add(lamp2HitProxy);
 
-  const lamp2Light = new THREE.SpotLight(0xffe1a8, 7.0, 5.5, Math.PI / 4.2, 0.58, 1.45);
+  const lamp2Light = new THREE.SpotLight(0xffe4a8, 18.0, 7.0, Math.PI / 3.6, 0.62, 1.25);
   lamp2Light.position.set(0.12, 0.36, 0.08);
-  lamp2Light.target.position.set(-1.46, 0.78, -2.42);
+  lamp2Light.target.position.set(-1.44, 0.78, -2.42);
   if (!isSoftwareGl) {
     lamp2Light.castShadow = true;
     lamp2Light.shadow.mapSize.width = 1024;
     lamp2Light.shadow.mapSize.height = 1024;
     lamp2Light.shadow.camera.near = 0.15;
-    lamp2Light.shadow.camera.far = 4.5;
+    lamp2Light.shadow.camera.far = 5.5;
     lamp2Light.shadow.bias = -0.0012;
     lamp2Light.shadow.normalBias = 0.02;
   }
   lamp2Group.add(lamp2Light);
   root.add(lamp2Light.target);
+
+  // Cahaya pantulan lokal di atas meja agar area buku dan meja belajar tampak terang jelas
+  const lamp2BounceLight = new THREE.PointLight(0xffdf9e, 3.2, 3.2, 1.45);
+  lamp2BounceLight.position.set(0.18, 0.3, 0.12);
+  lamp2Group.add(lamp2BounceLight);
 
   tagDeviceRecursive(lamp2Group, 'lamp2');
   clickables.push(lamp2HitProxy, l2Cone, l2Base);
@@ -1143,8 +1167,10 @@ export function buildBedroomScene(
     },
     lamp2: {
       light: lamp2Light,
+      bounceLight: lamp2BounceLight,
       bulbMat: lamp2BulbMat,
       shadeMat: lamp2ShadeMat,
+      beamMat: lamp2BeamMat,
       hoverRing: lamp2HoverRing,
     },
     ac: {

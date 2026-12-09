@@ -101,7 +101,12 @@ export class RoomSceneManager {
 
   private clock = new THREE.Clock();
   private frameId = 0;
+  private resizeTimer = 0;
   private disposed = false;
+  private active = true;
+  private lastWidth = 0;
+  private lastHeight = 0;
+  private lastDpr = 0;
 
   private bgNightColor = new THREE.Color(0x232832);
   private bgDayColor = new THREE.Color(0x364458);
@@ -129,13 +134,18 @@ export class RoomSceneManager {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2),
-    );
+    const dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
+    this.lastWidth = width;
+    this.lastHeight = height;
+    this.lastDpr = dpr;
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.position = 'absolute';
+    this.renderer.domElement.style.top = '0';
+    this.renderer.domElement.style.left = '0';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.touchAction = 'none';
@@ -214,7 +224,7 @@ export class RoomSceneManager {
 
   private syncInitialVisuals(s: RoomState): void {
     this.animValues.lamp1Intensity = s.lamp1.on ? (s.lamp1.brightness / 100) * 10.5 : 0;
-    this.animValues.lamp2Intensity = s.lamp2.on ? (s.lamp2.brightness / 100) * 8.5 : 0;
+    this.animValues.lamp2Intensity = s.lamp2.on ? (s.lamp2.brightness / 100) * 18.0 : 0;
     this.animValues.acLouverAngle = s.ac.on ? 0.58 : 0.0;
     this.animValues.acLedIntensity = s.ac.on ? 1.8 : 0.0;
     this.animValues.dayFactor = s.room.timeOfDay === 'day' ? 1 : 0;
@@ -279,6 +289,20 @@ export class RoomSceneManager {
     this.cameraTransition.active = false;
   };
 
+  public setActive(active: boolean): void {
+    if (this.disposed || this.active === active) return;
+    this.active = active;
+    if (!active) {
+      cancelAnimationFrame(this.frameId);
+      window.clearTimeout(this.frameId);
+      this.frameId = 0;
+      return;
+    }
+    this.clock.getDelta();
+    this.onResize();
+    this.tick();
+  }
+
   private bindEvents(): void {
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', this.onPointerDown);
@@ -287,7 +311,7 @@ export class RoomSceneManager {
     dom.addEventListener('pointerleave', this.onPointerLeave);
     dom.addEventListener('webglcontextlost', this.onWebglLost);
     dom.addEventListener('webglcontextrestored', this.onWebglRestored);
-    window.addEventListener('resize', this.onResize);
+    window.addEventListener('resize', this.scheduleResize);
   }
 
   private unbindEvents(): void {
@@ -298,8 +322,15 @@ export class RoomSceneManager {
     dom.removeEventListener('pointerleave', this.onPointerLeave);
     dom.removeEventListener('webglcontextlost', this.onWebglLost);
     dom.removeEventListener('webglcontextrestored', this.onWebglRestored);
-    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('resize', this.scheduleResize);
   }
+
+  private scheduleResize = (): void => {
+    window.clearTimeout(this.resizeTimer);
+    this.resizeTimer = window.setTimeout(() => {
+      this.onResize();
+    }, 16);
+  };
 
   private onWebglLost = (e: Event): void => {
     e.preventDefault();
@@ -312,6 +343,7 @@ export class RoomSceneManager {
 
   private updatePointerNdc(e: PointerEvent): void {
     const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   }
@@ -363,15 +395,27 @@ export class RoomSceneManager {
   };
 
   public onResize = (): void => {
-    if (this.disposed) return;
-    const width = Math.max(this.container.clientWidth, 320);
-    const height = Math.max(this.container.clientHeight, 240);
+    if (this.disposed || !this.active) return;
+    const cw = this.container.clientWidth;
+    const ch = this.container.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+
+    const width = Math.max(cw, 320);
+    const height = Math.max(ch, 240);
+    const dpr = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+
+    if (width === this.lastWidth && height === this.lastHeight && dpr === this.lastDpr) {
+      return;
+    }
+
+    this.lastWidth = width;
+    this.lastHeight = height;
+    this.lastDpr = dpr;
+
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2),
-    );
   };
 
   private afterDraw(cb: () => void): void {
@@ -380,7 +424,7 @@ export class RoomSceneManager {
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
-        if (this.disposed) return;
+        if (this.disposed || !this.active) return;
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (state === gl.UNSIGNALED) {
           this.frameId = window.setTimeout(poll, 5);
@@ -396,7 +440,7 @@ export class RoomSceneManager {
   }
 
   private tick = (): void => {
-    if (this.disposed) return;
+    if (this.disposed || !this.active) return;
 
     const rawDelta = this.clock.getDelta();
     const delta = Math.min(rawDelta, 0.05);
@@ -422,8 +466,8 @@ export class RoomSceneManager {
     this.rig.lamp1.shadeMat.emissive.copy(this.lamp1Color);
     this.rig.lamp1.shadeMat.emissiveIntensity = l1GlowRatio * 0.42;
 
-    // 2. Transisi Lampu 2 (lampu belajar)
-    const targetL2 = s.lamp2.on ? (s.lamp2.brightness / 100) * 8.5 : 0;
+    // 2. Transisi Lampu 2 (lampu belajar) - diperkuat agar tetap terang jelas saat lampu utama mati
+    const targetL2 = s.lamp2.on ? (s.lamp2.brightness / 100) * 18.0 : 0;
     this.animValues.lamp2Intensity = THREE.MathUtils.damp(
       this.animValues.lamp2Intensity,
       targetL2,
@@ -432,9 +476,12 @@ export class RoomSceneManager {
     );
     this.rig.lamp2.light.intensity = this.animValues.lamp2Intensity;
 
-    const l2GlowRatio = this.animValues.lamp2Intensity / 8.5;
-    this.rig.lamp2.bulbMat.emissiveIntensity = l2GlowRatio * 2.6;
-    this.rig.lamp2.shadeMat.emissiveIntensity = l2GlowRatio * 0.48;
+    const l2GlowRatio = this.animValues.lamp2Intensity / 18.0;
+    this.rig.lamp2.bounceLight.intensity = l2GlowRatio * 3.4;
+    this.rig.lamp2.bulbMat.emissiveIntensity = l2GlowRatio * 4.4;
+    this.rig.lamp2.shadeMat.emissiveIntensity = l2GlowRatio * 0.95;
+    this.rig.lamp2.beamMat.opacity =
+      l2GlowRatio * (s.lamp1.on ? 0.045 : 0.13);
 
     // 3. Transisi Siang / Malam & Suhu Ruangan
     const targetDay = s.room.timeOfDay === 'day' ? 1 : 0;
@@ -459,13 +506,13 @@ export class RoomSceneManager {
       .setHex(0x88a4d4)
       .lerp(_tmpColorB.setHex(0xdbeafe), df);
     this.hemiLight.color.copy(skyColor);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(0.48, 0.95, df);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.32, 0.95, df);
 
     const dirColor = _tmpColorA
       .setHex(0x9fb8e8)
       .lerp(_tmpColorB.setHex(0xfff1d0), df);
     this.windowDirLight.color.copy(dirColor);
-    this.windowDirLight.intensity = THREE.MathUtils.lerp(0.7, 2.15, df);
+    this.windowDirLight.intensity = THREE.MathUtils.lerp(0.42, 2.15, df);
 
     const bgColor = (this.scene.background as THREE.Color).copy(this.bgNightColor).lerp(
       this.bgDayColor,
@@ -476,7 +523,7 @@ export class RoomSceneManager {
     }
 
     // Sentuhan ambient sangat halus berdasarkan suhu simulasi ruangan
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.32, 0.5, df) + this.animValues.coolTint * 0.06;
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.5, df) + this.animValues.coolTint * 0.06;
 
     // 4. Transisi AC (LED, Louver, Partikel Hembusan Udara)
     const targetLouver = s.ac.on ? 0.58 : 0.0;
@@ -608,8 +655,10 @@ export class RoomSceneManager {
 
   public dispose(): void {
     this.disposed = true;
+    this.active = false;
     cancelAnimationFrame(this.frameId);
     window.clearTimeout(this.frameId);
+    window.clearTimeout(this.resizeTimer);
     this.controls.removeEventListener('start', this.handleOrbitStart);
     this.unbindEvents();
     this.controls.dispose();

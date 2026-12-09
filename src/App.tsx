@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, Box, Cpu } from 'lucide-react';
+import { Activity, Box, Cpu, Info } from 'lucide-react';
 import { ControlDock } from './components/ControlDock';
 import { MonitoringPanel } from './components/MonitoringPanel';
 import { NodeMcuPanel } from './components/NodeMcuPanel';
+import { ProjectInfoPanel } from './components/ProjectInfoPanel';
 import { RoomViewport, type RoomViewportHandle } from './components/RoomViewport';
 import { useRoomStore } from './store/roomStore';
 import type { DeviceId } from './types/room';
 
-type AppTab = 'room' | 'monitoring' | 'nodemcu';
+type AppTab = 'room' | 'monitoring' | 'nodemcu' | 'info';
 
 export default function App() {
   const {
@@ -64,7 +65,9 @@ export default function App() {
   const handleInspectIn3D = (deviceId: DeviceId) => {
     setActiveTab('room');
     window.requestAnimationFrame(() => {
-      viewportRef.current?.focusDevice(deviceId);
+      window.requestAnimationFrame(() => {
+        viewportRef.current?.focusDevice(deviceId);
+      });
     });
   };
 
@@ -81,7 +84,7 @@ export default function App() {
         <nav
           role="tablist"
           aria-label="Navigasi tampilan utama"
-          className="inline-flex items-center gap-1 rounded-lg bg-[#222936] p-1 shrink-0"
+          className="inline-flex max-w-full items-center gap-0.5 sm:gap-1 rounded-lg bg-[#222936] p-1 shrink-0"
         >
           <button
             type="button"
@@ -90,14 +93,15 @@ export default function App() {
             aria-selected={activeTab === 'room'}
             aria-controls="main-panel-room"
             onClick={() => setActiveTab('room')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 md:min-h-[34px] ${
+            className={`inline-flex min-h-[38px] items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 md:min-h-[34px] ${
               activeTab === 'room'
                 ? 'bg-amber-400 text-slate-950'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            <Box className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>RuangKamar 3D</span>
+            <Box className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Kamar 3D</span>
+            <span className="hidden sm:inline">RuangKamar 3D</span>
           </button>
 
           <button
@@ -107,13 +111,13 @@ export default function App() {
             aria-selected={activeTab === 'monitoring'}
             aria-controls="main-panel-monitoring"
             onClick={() => setActiveTab('monitoring')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 md:min-h-[34px] ${
+            className={`inline-flex min-h-[38px] items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 md:min-h-[34px] ${
               activeTab === 'monitoring'
                 ? 'bg-sky-400 text-slate-950'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+            <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Monitoring</span>
           </button>
 
@@ -124,14 +128,31 @@ export default function App() {
             aria-selected={activeTab === 'nodemcu'}
             aria-controls="main-panel-nodemcu"
             onClick={() => setActiveTab('nodemcu')}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-400 md:min-h-[34px] ${
+            className={`inline-flex min-h-[38px] items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-emerald-400 md:min-h-[34px] ${
               activeTab === 'nodemcu'
                 ? 'bg-emerald-400 text-slate-950'
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+            <Cpu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>NodeMCU</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="main-tab-info"
+            aria-selected={activeTab === 'info'}
+            aria-controls="main-panel-info"
+            onClick={() => setActiveTab('info')}
+            className={`inline-flex min-h-[38px] items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-violet-400 md:min-h-[34px] ${
+              activeTab === 'info'
+                ? 'bg-violet-400 text-slate-950'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Info</span>
           </button>
         </nav>
 
@@ -177,7 +198,7 @@ export default function App() {
 
         {/* Viewport 3D */}
         <div
-          className={`relative w-full transition-all duration-200 ${
+          className={`relative w-full min-h-0 transition-all duration-200 ${
             dockCollapsed ? 'flex-1' : 'h-[54dvh] shrink-0 md:h-full md:flex-1'
           }`}
         >
@@ -185,6 +206,7 @@ export default function App() {
             ref={viewportRef}
             state={state}
             highlightedDevice={highlightedDevice}
+            active={activeTab === 'room'}
             onToggleDevice={toggleDeviceById}
           />
         </div>
@@ -249,6 +271,18 @@ export default function App() {
           className="min-h-0 flex-1 overflow-hidden"
         >
           <NodeMcuPanel onRunVoiceCommand={runVoiceCommand} />
+        </section>
+      )}
+
+      {/* Tab 4: Informasi Pembuat, Pembimbing, Tanggal & Mata Pelajaran */}
+      {activeTab === 'info' && (
+        <section
+          id="main-panel-info"
+          role="tabpanel"
+          aria-labelledby="main-tab-info"
+          className="min-h-0 flex-1 overflow-hidden"
+        >
+          <ProjectInfoPanel />
         </section>
       )}
     </div>

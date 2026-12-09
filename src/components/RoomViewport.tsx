@@ -14,6 +14,7 @@ export interface RoomViewportHandle {
 interface RoomViewportProps {
   state: RoomState;
   highlightedDevice: DeviceId | null;
+  active?: boolean;
   onToggleDevice: (id: DeviceId) => void;
 }
 
@@ -25,7 +26,7 @@ const DEVICE_LABELS: Record<DeviceId, string> = {
 };
 
 export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
-  function RoomViewport({ state, highlightedDevice, onToggleDevice }, ref) {
+  function RoomViewport({ state, highlightedDevice, active = true, onToggleDevice }, ref) {
     const mountRef = useRef<HTMLDivElement | null>(null);
     const managerRef = useRef<RoomSceneManager | null>(null);
     const onToggleRef = useRef(onToggleDevice);
@@ -55,6 +56,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
           onContextLost: (lost) => setContextLost(lost),
         },
       );
+      manager.setActive(active);
       managerRef.current = manager;
 
       const handleMotionChange = (e: MediaQueryListEvent) => {
@@ -62,18 +64,18 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       };
       motionQuery.addEventListener('change', handleMotionChange);
 
-      // ResizeObserver dijadwalkan via rAF agar tidak memicu loop notifikasi layout
-      let resizeRaf = 0;
+      // ResizeObserver dijadwalkan di luar fase frame layout agar tidak memicu ResizeObserver loop
+      let resizeTimer = 0;
       const resizeObserver = new ResizeObserver(() => {
-        cancelAnimationFrame(resizeRaf);
-        resizeRaf = requestAnimationFrame(() => {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
           manager.onResize();
-        });
+        }, 16);
       });
       resizeObserver.observe(container);
 
       return () => {
-        cancelAnimationFrame(resizeRaf);
+        window.clearTimeout(resizeTimer);
         resizeObserver.disconnect();
         motionQuery.removeEventListener('change', handleMotionChange);
         manager.dispose();
@@ -82,6 +84,10 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       // Inisialisasi scene hanya sekali saat mount
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [webglSupported]);
+
+    useEffect(() => {
+      managerRef.current?.setActive(active);
+    }, [active]);
 
     useEffect(() => {
       managerRef.current?.updateState(state);
@@ -137,7 +143,7 @@ export const RoomViewport = forwardRef<RoomViewportHandle, RoomViewportProps>(
       <div className="relative h-full w-full select-none overflow-hidden">
         <div
           ref={mountRef}
-          className="h-full w-full"
+          className="absolute inset-0 overflow-hidden"
           role="img"
           aria-label="Visualisasi kamar tidur 3D interaktif. Seret untuk memutar, gulir untuk zoom, ketuk lampu atau AC untuk menyalakan atau mematikan."
         />

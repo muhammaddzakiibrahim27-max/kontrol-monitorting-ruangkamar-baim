@@ -32,6 +32,19 @@ export const DEFAULT_NODEMCU_CONFIG: NodeMcuConfig = {
   enableLightSensor: true,
 };
 
+export const PIN_TO_GPIO: Record<string, string> = {
+  D0: 'GPIO16',
+  D1: 'GPIO5',
+  D2: 'GPIO4',
+  D3: 'GPIO0',
+  D4: 'GPIO2',
+  D5: 'GPIO14',
+  D6: 'GPIO12',
+  D7: 'GPIO13',
+  D8: 'GPIO15',
+  A0: 'ADC0',
+};
+
 function sanitizeCString(val: string): string {
   return val.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
@@ -59,15 +72,15 @@ const char* WIFI_SSID = "${ssidSafe}";
 const char* WIFI_PASS = "${passSafe}";
 
 // --- Pemetaan Pin NodeMCU ESP8266 ---
-const uint8_t PIN_LAMP1_RELAY   = ${cfg.lamp1Pin};  // GPIO5  - Relay Lampu Utama
-const uint8_t PIN_LAMP2_RELAY   = ${cfg.lamp2Pin};  // GPIO4  - Relay Lampu Belajar
-const uint8_t PIN_AC_IR_LED     = ${cfg.acIrPin};   // GPIO14 - Pemancar IR AC
-const uint8_t PIN_LDR_SENSOR    = ${cfg.ldrPin};    // ADC0   - Sensor Cahaya (LDR)
+const uint8_t PIN_LAMP1_RELAY   = ${cfg.lamp1Pin};  // ${PIN_TO_GPIO[cfg.lamp1Pin] ?? cfg.lamp1Pin} - Relay Lampu Utama
+const uint8_t PIN_LAMP2_RELAY   = ${cfg.lamp2Pin};  // ${PIN_TO_GPIO[cfg.lamp2Pin] ?? cfg.lamp2Pin} - Relay Lampu Belajar
+const uint8_t PIN_AC_IR_LED     = ${cfg.acIrPin};   // ${PIN_TO_GPIO[cfg.acIrPin] ?? cfg.acIrPin} - Pemancar IR AC
+const uint8_t PIN_LDR_SENSOR    = ${cfg.ldrPin};    // ${PIN_TO_GPIO[cfg.ldrPin] ?? cfg.ldrPin} - Sensor Cahaya (LDR)
 ${
   cfg.enableVoiceSensor
-    ? `const uint8_t PIN_VOICE_RX      = ${cfg.voiceRxPin};  // GPIO12 - TX Modul Voice Sensor -> RX NodeMCU
-const uint8_t PIN_VOICE_TX      = ${cfg.voiceTxPin};  // GPIO13 - RX Modul Voice Sensor <- TX NodeMCU
-const uint8_t PIN_VOICE_TRIG    = ${cfg.voiceTriggerPin}; // GPIO15 - Pin Trigger Digital Voice / Suara`
+    ? `const uint8_t PIN_VOICE_RX      = ${cfg.voiceRxPin};  // ${PIN_TO_GPIO[cfg.voiceRxPin] ?? cfg.voiceRxPin} - TX Modul Voice Sensor -> RX NodeMCU
+const uint8_t PIN_VOICE_TX      = ${cfg.voiceTxPin};  // ${PIN_TO_GPIO[cfg.voiceTxPin] ?? cfg.voiceTxPin} - RX Modul Voice Sensor <- TX NodeMCU
+const uint8_t PIN_VOICE_TRIG    = ${cfg.voiceTriggerPin}; // ${PIN_TO_GPIO[cfg.voiceTriggerPin] ?? cfg.voiceTriggerPin} - Pin Trigger Digital Voice / Suara`
     : '// Voice Sensor dinonaktifkan pada konfigurasi ini'
 }
 

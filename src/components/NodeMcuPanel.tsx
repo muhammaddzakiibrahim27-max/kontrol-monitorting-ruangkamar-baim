@@ -32,11 +32,37 @@ export function NodeMcuPanel({ onRunVoiceCommand }: NodeMcuPanelProps) {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(generatedCode);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(generatedCode);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = generatedCode;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setCopied(false);
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = generatedCode;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setCopied(false);
+      }
     }
   };
 
@@ -283,10 +309,16 @@ export function NodeMcuPanel({ onRunVoiceCommand }: NodeMcuPanelProps) {
                     min={50}
                     max={950}
                     value={config.ldrThreshold}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (Number.isFinite(val)) {
+                        setConfig((c) => ({ ...c, ldrThreshold: val }));
+                      }
+                    }}
+                    onBlur={() =>
                       setConfig((c) => ({
                         ...c,
-                        ldrThreshold: Math.min(950, Math.max(50, Number(e.target.value) || 350)),
+                        ldrThreshold: Math.min(950, Math.max(50, Math.round(c.ldrThreshold) || 350)),
                       }))
                     }
                     className="font-mono-nums min-h-[38px] w-full rounded-lg border border-slate-700 bg-[#141922] px-2.5 py-1.5 text-slate-100"

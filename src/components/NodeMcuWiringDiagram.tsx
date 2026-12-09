@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { NodeMcuConfig } from '../utils/nodemcuCodeGenerator';
+import { PIN_TO_GPIO, type NodeMcuConfig } from '../utils/nodemcuCodeGenerator';
 
 type ModuleKey = 'nodemcu' | 'relay' | 'ir' | 'ldr' | 'voice';
 
@@ -26,13 +26,13 @@ export function NodeMcuWiringDiagram({ config }: NodeMcuWiringDiagramProps) {
     },
     relay: {
       title: 'Modul Relay 2-Channel (Lampu 1 & 2)',
-      pins: `IN1 → ${config.lamp1Pin} (GPIO5) · IN2 → ${config.lamp2Pin} (GPIO4)`,
+      pins: `IN1 → ${config.lamp1Pin} (${PIN_TO_GPIO[config.lamp1Pin] ?? config.lamp1Pin}) · IN2 → ${config.lamp2Pin} (${PIN_TO_GPIO[config.lamp2Pin] ?? config.lamp2Pin})`,
       voltage: 'VCC 5V (VIN) · GND',
       desc: 'Saklar elektronik terisolasi optocoupler untuk memutus dan menyambungkan arus AC ke Lampu 1 (Plafon) dan Lampu 2 (Meja Belajar).',
     },
     ir: {
       title: 'Pemancar IR LED (Kontrol AC)',
-      pins: `Sinyal → ${config.acIrPin} (GPIO14) + Resistor 100Ω`,
+      pins: `Sinyal → ${config.acIrPin} (${PIN_TO_GPIO[config.acIrPin] ?? config.acIrPin}) + Resistor 100Ω`,
       voltage: 'VCC 3.3V / 5V · GND',
       desc: 'Mengirimkan sinyal inframerah protokol AC untuk menyalakan, mematikan, serta mengatur suhu target 16–30 °C.',
     },
@@ -184,9 +184,9 @@ export function NodeMcuWiringDiagram({ config }: NodeMcuWiringDiagramProps) {
             {[
               { y: 112, label: 'VIN (5V)', color: '#f43f5e' },
               { y: 138, label: 'GND', color: '#94a3b8' },
-              { y: 164, label: `${config.lamp1Pin} (GPIO5)`, color: '#fbbf24' },
-              { y: 190, label: `${config.lamp2Pin} (GPIO4)`, color: '#f59e0b' },
-              { y: 216, label: `${config.acIrPin} (GPIO14)`, color: '#38bdf8' },
+              { y: 164, label: `${config.lamp1Pin} (${PIN_TO_GPIO[config.lamp1Pin] ?? config.lamp1Pin})`, color: '#fbbf24' },
+              { y: 190, label: `${config.lamp2Pin} (${PIN_TO_GPIO[config.lamp2Pin] ?? config.lamp2Pin})`, color: '#f59e0b' },
+              { y: 216, label: `${config.acIrPin} (${PIN_TO_GPIO[config.acIrPin] ?? config.acIrPin})`, color: '#38bdf8' },
               { y: 242, label: '3V3', color: '#f43f5e' },
               { y: 268, label: 'GND', color: '#94a3b8' },
             ].map((pin) => (

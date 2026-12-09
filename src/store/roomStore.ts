@@ -176,7 +176,7 @@ export function useRoomStore() {
   stateRef.current = state;
 
   const [monitoring, setMonitoring] = useState<MonitoringState>(() => {
-    const initial = loadInitialState();
+    const initial = state;
     const power = computePowerBreakdown(initial);
     const now = Date.now();
     return {
@@ -685,7 +685,7 @@ export function useRoomStore() {
         return { matched: true, feedback: `Semua lampu ${nextOn ? 'dinyalakan' : 'dimatikan'}.` };
       }
 
-      if (cmd.includes('ac') || cmd.includes('suhu') || cmd.includes('dingin')) {
+      if (/\bac\b/.test(cmd) || cmd.includes('suhu') || cmd.includes('dingin')) {
         const tempMatch = cmd.match(/\b(1[6-9]|2[0-9]|30)\b/);
         if (tempMatch) {
           const target = Number(tempMatch[1]);
