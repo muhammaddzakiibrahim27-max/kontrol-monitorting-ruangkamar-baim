@@ -1,0 +1,6 @@
+{
+  "name": "RuangKamar 3D — Kontrol Kamar Pintar",
+  "description": "Aplikasi web interaktif 3D dengan Three.js untuk mengontrol pencahayaan kamar tidur (Lampu Utama dan Lampu Belajar) serta AC secara real-time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
